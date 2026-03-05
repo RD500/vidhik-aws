@@ -594,7 +594,6 @@ export default function Page() {
             </header>
             <main className="flex-1 overflow-auto p-4">
                 <DocumentComparison
-                    key={activeSessionId}
                     session={activeSession?.type === 'compare' ? activeSession : null}
                     onComparisonComplete={handleComparisonComplete}
                 />

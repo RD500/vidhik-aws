@@ -61,7 +61,7 @@ export function useHistory(userId?: string) {
         const interval = setInterval(() => {
             if (cancelled) return;
             run();
-        }, 10_000);
+        }, 60_000); // Poll every 30 seconds instead of 10
 
         return () => {
             cancelled = true;

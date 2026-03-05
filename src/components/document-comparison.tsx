@@ -21,33 +21,81 @@ type DocumentComparisonProps = {
 
 
 function FilePlaceholder({ onFileUpload, slot, authFetch }: { onFileUpload: (slot: FileSlot, file: Document) => void, slot: FileSlot, authFetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> }) {
+  const { toast } = useToast();
+  const [isUploading, setIsUploading] = useState(false);
+  
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
+    console.log('[FilePlaceholder] file selected:', file.name, 'slot:', slot);
+    setIsUploading(true);
+
     const reader = new FileReader();
     reader.onload = async (e) => {
-      const dataUrl = e.target?.result as string;
-      const res = await authFetch('/api/upload', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename: file.name, dataUrl }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json?.error || 'Upload failed');
+      try {
+        const dataUrl = e.target?.result as string;
+        console.log('[FilePlaceholder] dataUrl ready, uploading to /api/upload...');
+        const res = await authFetch('/api/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename: file.name, dataUrl }),
+        });
+        const json = await res.json();
+        console.log('[FilePlaceholder] upload response:', res.status, json);
+        if (!res.ok) {
+          throw new Error(json?.error || 'Upload failed');
+        }
+        const doc = { name: file.name, url: json.url, s3Key: json.key, mimeType: json.mimeType };
+        console.log('[FilePlaceholder] calling onFileUpload with doc:', doc);
+        onFileUpload(slot, doc);
+        toast({
+          title: 'Upload Successful',
+          description: `Document ${slot} uploaded successfully.`,
+        });
+      } catch (err: any) {
+        console.error('[FilePlaceholder] upload error:', err);
+        toast({
+          title: 'Upload Error',
+          description: err?.message || 'Failed to upload the file.',
+          variant: 'destructive',
+        });
+      } finally {
+        setIsUploading(false);
       }
-      onFileUpload(slot, { name: file.name, url: json.url, s3Key: json.key, mimeType: json.mimeType });
     };
+    
+    reader.onerror = () => {
+      console.error('[FilePlaceholder] FileReader error');
+      setIsUploading(false);
+      toast({
+        title: 'Read Error',
+        description: 'Failed to read the file.',
+        variant: 'destructive',
+      });
+    };
+    
     reader.readAsDataURL(file);
+    // Reset input to allow re-uploading same file
+    event.target.value = '';
   };
+
+  if (isUploading) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center rounded-lg border-2 border-dashed border-border p-8 text-center">
+        <Loader2 className="h-10 w-10 text-primary animate-spin" />
+        <h3 className="mt-4 font-semibold">Uploading Document {slot}...</h3>
+        <p className="mt-1 text-sm text-muted-foreground">Please wait</p>
+      </div>
+    );
+  }
 
   return (
     <label className="flex h-full w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-border p-8 text-center transition-colors hover:border-primary/50">
       <FileUp className="h-10 w-10 text-muted-foreground" />
       <h3 className="mt-4 font-semibold">Upload Document {slot}</h3>
       <p className="mt-1 text-sm text-muted-foreground">Click or drag file here</p>
-      <input type="file" className="sr-only" onChange={handleFileChange} />
+      <input type="file" className="sr-only" onChange={handleFileChange} accept=".txt,.pdf,.docx,.json,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg" />
     </label>
   );
 }
@@ -143,6 +191,8 @@ export default function DocumentComparison({ session, onComparisonComplete }: Do
   const { toast } = useToast();
   const auth = useAuth();
 
+  console.log('[DocumentComparison] render — session:', session?.id, 'fileA:', fileA?.name, 'fileB:', fileB?.name);
+
   const authFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const token = await auth.getIdToken();
     const headers = new Headers(init?.headers);
@@ -151,22 +201,24 @@ export default function DocumentComparison({ session, onComparisonComplete }: Do
   };
 
   useEffect(() => {
+    console.log('[DocumentComparison] useEffect triggered — session:', session?.id);
     if (session) {
+        console.log('[DocumentComparison] loading session data');
         setFileA(session.documentA);
         setFileB(session.documentB);
         setResults(session.comparison);
-    } else {
-        setFileA(null);
-        setFileB(null);
-        setResults(null);
     }
-  }, [session]);
+    // Don't reset when session becomes null - keep the uploaded files
+  }, [session?.id]); // Only reset when session ID changes, not when session itself changes
 
   const handleFileUpload = (slot: FileSlot, file: Document) => {
+    console.log('[DocumentComparison] handleFileUpload — slot:', slot, 'file:', file.name);
     if (slot === 'A') {
       setFileA(file);
+      console.log('[DocumentComparison] setFileA called with:', file.name);
     } else {
       setFileB(file);
+      console.log('[DocumentComparison] setFileB called with:', file.name);
     }
   };
 

@@ -61,8 +61,8 @@ async function hydrateHistoryItem(item: any): Promise<HistoryItem> {
 
   if (item.type === 'chat') {
     const [analysis, messages] = await Promise.all([
-      item.analysisKey ? getJson<any>(item.analysisKey) : Promise.resolve(null),
-      item.messagesKey ? getJson<any>(item.messagesKey) : Promise.resolve([]),
+      item.analysisKey ? getJson<any>(item.analysisKey).catch(() => null) : Promise.resolve(null),
+      item.messagesKey ? getJson<any>(item.messagesKey).catch(() => []) : Promise.resolve([]),
     ]);
 
     return {
@@ -74,7 +74,7 @@ async function hydrateHistoryItem(item: any): Promise<HistoryItem> {
     } as HistoryItem;
   }
 
-  const comparison = item.comparisonKey ? await getJson<any>(item.comparisonKey) : null;
+  const comparison = item.comparisonKey ? await getJson<any>(item.comparisonKey).catch(() => null) : null;
 
   return {
     ...base,
