@@ -20,20 +20,31 @@ export type ClaudeOptions = {
 
 export async function claudeText(prompt: string, options: ClaudeOptions = {}) {
   console.log('[claude:claudeText] called — modelId:', modelId, '— prompt length:', prompt.length, '— maxTokens:', options.maxTokens ?? 4096, '— temperature:', options.temperature ?? 0.2);
-  const command = new ConverseCommand({
-    modelId,
-    system: options.system ? [{ text: options.system }] : undefined,
-    messages: [
-      {
-        role: "user",
-        content: [{ text: prompt }],
-      },
-    ],
-    inferenceConfig: {
-      maxTokens: options.maxTokens ?? 4096,
-      temperature: options.temperature ?? 0.2,
+  
+  const messages: any[] = [
+    {
+      role: "user",
+      content: [{ text: prompt }],
     },
-  });
+  ];
+
+  const inferenceConfig: any = {
+    maxTokens: options.maxTokens ?? 4096,
+    temperature: options.temperature ?? 0.2,
+  };
+
+  const commandInput: any = {
+    modelId,
+    messages,
+    inferenceConfig,
+  };
+
+  // Only add system if provided
+  if (options.system) {
+    commandInput.system = [{ text: options.system }];
+  }
+
+  const command = new ConverseCommand(commandInput);
 
   console.log('[claude:claudeText] sending ConverseCommand to Bedrock...');
   console.log('[claude:claudeText] using region:', region, '— modelId:', modelId);
@@ -64,34 +75,40 @@ export async function claudeText(prompt: string, options: ClaudeOptions = {}) {
 
 export function safeJsonParse(text: string): unknown {
   console.log('[claude:safeJsonParse] called — input length:', text.length);
+  
+  // Clean the text first - remove control characters and fix common issues
+  let cleanedText = text
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, '') // Remove control characters
+    .trim();
+  
   try {
-    const result = JSON.parse(text);
+    const result = JSON.parse(cleanedText);
     console.log('[claude:safeJsonParse] direct JSON.parse succeeded');
     return result;
   } catch {
     console.warn('[claude:safeJsonParse] direct parse failed, trying to extract JSON from response...');
     // Try extracting the first JSON object/array from the response.
-    const firstBrace = text.indexOf("{");
-    const lastBrace = text.lastIndexOf("}");
+    const firstBrace = cleanedText.indexOf("{");
+    const lastBrace = cleanedText.lastIndexOf("}");
     if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-      const candidate = text.slice(firstBrace, lastBrace + 1);
+      const candidate = cleanedText.slice(firstBrace, lastBrace + 1);
       console.log('[claude:safeJsonParse] trying object extraction — candidate length:', candidate.length);
       const result = JSON.parse(candidate);
       console.log('[claude:safeJsonParse] object extraction succeeded');
       return result;
     }
 
-    const firstBracket = text.indexOf("[");
-    const lastBracket = text.lastIndexOf("]");
+    const firstBracket = cleanedText.indexOf("[");
+    const lastBracket = cleanedText.lastIndexOf("]");
     if (firstBracket !== -1 && lastBracket !== -1 && lastBracket > firstBracket) {
-      const candidate = text.slice(firstBracket, lastBracket + 1);
+      const candidate = cleanedText.slice(firstBracket, lastBracket + 1);
       console.log('[claude:safeJsonParse] trying array extraction — candidate length:', candidate.length);
       const result = JSON.parse(candidate);
       console.log('[claude:safeJsonParse] array extraction succeeded');
       return result;
     }
 
-    console.error('[claude:safeJsonParse] all parse attempts failed — raw text preview:', text.slice(0, 500));
+    console.error('[claude:safeJsonParse] all parse attempts failed — raw text preview:', cleanedText.slice(0, 500));
     throw new Error("Model response was not valid JSON");
   }
 }

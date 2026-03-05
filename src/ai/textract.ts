@@ -4,10 +4,12 @@ import {
   StartDocumentTextDetectionCommand,
   GetDocumentTextDetectionCommand,
 } from "@aws-sdk/client-textract";
+import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 import { s3Bucket } from "@/ai/s3";
 
 const region = (process.env.AWS_REGION ?? 'us-east-1').trim();
 const textract = new TextractClient({ region });
+const s3Client = new S3Client({ region });
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -17,10 +19,47 @@ function isPdfKey(key: string) {
   return key.toLowerCase().endsWith(".pdf");
 }
 
+function isTextFile(key: string) {
+  const lower = key.toLowerCase();
+  return lower.endsWith(".txt") || 
+         lower.endsWith(".text") || 
+         lower.endsWith(".md") || 
+         lower.endsWith(".json") ||
+         lower.endsWith(".xml") ||
+         lower.endsWith(".csv");
+}
+
+async function readTextFromS3(key: string): Promise<string> {
+  console.log('[textract:readTextFromS3] reading text file directly from S3 — key:', key);
+  if (!s3Bucket) throw new Error("Missing S3_BUCKET env var");
+  
+  try {
+    const response = await s3Client.send(
+      new GetObjectCommand({
+        Bucket: s3Bucket,
+        Key: key,
+      })
+    );
+    
+    const bodyString = await response.Body?.transformToString('utf-8');
+    console.log('[textract:readTextFromS3] text file read successfully — length:', bodyString?.length);
+    return bodyString || '';
+  } catch (err) {
+    console.error('[textract:readTextFromS3] failed to read text file:', err);
+    throw err;
+  }
+}
+
 export async function extractTextFromS3Object(key: string) {
   console.log('[textract:extractTextFromS3Object] called — key:', key);
   console.log('[textract:extractTextFromS3Object] s3Bucket:', s3Bucket ?? 'NOT SET');
   if (!s3Bucket) throw new Error("Missing S3_BUCKET env var");
+
+  // Handle plain text files by reading directly from S3
+  if (isTextFile(key)) {
+    console.log('[textract:extractTextFromS3Object] detected text file — reading directly from S3');
+    return await readTextFromS3(key);
+  }
 
   if (isPdfKey(key)) {
     console.log('[textract:extractTextFromS3Object] detected PDF — using async StartDocumentTextDetection');

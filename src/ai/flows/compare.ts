@@ -61,16 +61,25 @@ You have been provided with extracted text for both documents. Your entire analy
    - Deleted Clauses
 
 CRITICAL INSTRUCTIONS:
-- Output MUST be a valid JSON object matching the schema.
+- Output ONLY valid JSON, no other text before or after.
+- Output must match this exact schema:
+{
+  "summary": "string - detailed multi-paragraph summary in English",
+  "newClauses": [{"clause": "string", "description": "string"}],
+  "changedTerms": [{"clause": "string", "documentA_details": "string", "documentB_details": "string", "change_description": "string"}],
+  "deletedClauses": [{"clause": "string", "description": "string"}]
+}
+- All fields are REQUIRED. If no data exists for a field, use empty array [] or empty string "".
 - Output MUST be English only.
-- No disclaimers.
+- No disclaimers or explanations outside the JSON.
 
 DOCUMENT A TEXT:
 ${textA}
 
 DOCUMENT B TEXT:
 ${textB}
-`;
+
+Respond with ONLY the JSON object:`;
 
   const raw = await claudeText(prompt, { temperature: 0.1, maxTokens: 4096 });
   const parsed = safeJsonParse(raw);

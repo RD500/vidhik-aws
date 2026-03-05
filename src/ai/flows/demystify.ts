@@ -71,13 +71,23 @@ You have been provided with extracted document text. Perform ALL tasks in a sing
 6. Perform granular risk analysis.
 
 CRITICAL:
-- Output must be valid JSON.
-- Output must match the requested schema exactly.
-- No disclaimers.
+- Output ONLY valid JSON, no other text before or after.
+- Output must match this exact schema:
+{
+  "summary": "string - detailed markdown summary",
+  "jargonBuster": [{"term": "string", "definition": "string"}],
+  "suggestedQuestions": ["string"],
+  "obligations": [{"description": "string", "date": "string"}],
+  "riskAnalysis": [{"clause": "string", "riskLevel": "High|Medium|Low", "explanation": "string"}],
+  "pii": [{"entity": "string", "original_text": "string", "masked_text": "string"}]
+}
+- All fields are REQUIRED. If no data exists for a field, use empty array [] or empty string "".
+- No disclaimers or explanations outside the JSON.
 
 DOCUMENT TEXT:
 ${text}
-`;
+
+Respond with ONLY the JSON object:`;
 
   console.log('[demystify:demystifyDocument] prompt built — length:', prompt.length);
   console.log('[demystify:demystifyDocument] calling claudeText...');
